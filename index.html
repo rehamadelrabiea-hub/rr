@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advanced Virtual Room with A-Frame</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    #ui-panel {
+      position: fixed;
+      z-index: 1000;
+      top: 10px;
+      left: 10px;
+      background: rgba(23, 43, 57, 0.9);
+      color: white;
+      padding: 15px;
+      border-radius: 12px;
+      max-height: 90vh;
+      overflow-y: auto;
+      width: 280px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: bold;
+      margin: 10px 0 5px 0;
+      border-bottom: 1px solid #444;
+      padding-bottom: 3px;
+      color: #78c0e0;
+    }
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    button {
+      padding: 6px 10px;
+      background: #334e68;
+      border: none;
+      color: white;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      transition: background 0.2s;
+    }
+    button:hover { background: #486a8a; }
+    .color-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid white;
+      cursor: pointer;
+    }
+    .nav-btn { width: 45%; }
+    #status { font-size: 12px; color: #aaa; display: block; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+<div id="ui-panel">
+  <div id="design-controls">
+    <div class="section-title">Chair Colors (8 Options)</div>
+    <div class="control-group">
+      <div class="color-dot" style="background:#C62828" onclick="setChairColor('#C62828')"></div>
+      <div class="color-dot" style="background:#1565C0" onclick="setChairColor('#1565C0')"></div>
+      <div class="color-dot" style="background:#2E7D32" onclick="setChairColor('#2E7D32')"></div>
+      <div class="color-dot" style="background:#F9A825" onclick="setChairColor('#F9A825')"></div>
+      <div class="color-dot" style="background:#6A1B9A" onclick="setChairColor('#6A1B9A')"></div>
+      <div class="color-dot" style="background:#4E342E" onclick="setChairColor('#4E342E')"></div>
+      <div class="color-dot" style="background:#37474F" onclick="setChairColor('#37474F')"></div>
+      <div class="color-dot" style="background:#AD1457" onclick="setChairColor('#AD1457')"></div>
+    </div>
+
+    <div class="section-title">Move Chair</div>
+    <div class="control-group">
+      <button class="nav-btn" onclick="moveChair('x', -0.2)">Left</button>
+      <button class="nav-btn" onclick="moveChair('x', 0.2)">Right</button>
+      <button class="nav-btn" onclick="moveChair('z', -0.2)">Forward</button>
+      <button class="nav-btn" onclick="moveChair('z', 0.2)">Backward</button>
+      <button class="nav-btn" onclick="moveChair('y', 0.1)">Up</button>
+      <button class="nav-btn" onclick="moveChair('y', -0.1)">Down</button>
+    </div>
+
+    <div class="section-title">Wall Color</div>
+    <div class="control-group">
+      <button onclick="setWallColor('#E8DCC8')">Beige</button>
+      <button onclick="setWallColor('#A8BBA2')">Sage</button>
+      <button onclick="setWallColor('#D1C4E9')">Lavender</button>
+      <button onclick="setWallColor('#CFD8DC')">Steel</button>
+    </div>
+
+    <div class="section-title">Floor Material</div>
+    <div class="control-group">
+      <button onclick="setFloorColor('#D8C2A8')">Oak</button>
+      <button onclick="setFloorColor('#5D4037')">Walnut</button>
+      <button onclick="setFloorColor('#BDBDBD')">Concrete</button>
+      <button onclick="setFloorColor('#263238')">Slate</button>
+    </div>
+
+    <button style="width:100%; margin-top:10px; background:#d32f2f" onclick="resetRoom()">Reset Room</button>
+  </div>
+
+  <div style="margin-top: 15px; border-top: 1px solid #444; padding-top: 10px;">
+    <button id="enter">Enter VR Mode</button>
+    <button id="exit" hidden>Exit VR</button>
+    <button id="recenter" hidden>Recenter</button>
+    <span id="status">Normal View</span>
+  </div>
+</div>
+
+<a-scene vr-mode-ui="enabled: false" background="color: #D9E8F0">
+  <!-- Floor -->
+  <a-box id="floor" position="0 -0.05 -2" width="6" height="0.1" depth="6" color="#D8C2A8"></a-box>
+
+  <!-- Walls -->
+  <a-box id="backWall" position="0 1.5 -5" width="6" height="3" depth="0.1" color="#E7DFD2"></a-box>
+  <a-box id="leftWall" position="-3 1.5 -2" width="0.1" height="3" depth="6" color="#C5D0C9"></a-box>
+  <a-box id="rightWall" position="3 1.5 -2" width="0.1" height="3" depth="6" color="#C5D0C9"></a-box>
+
+  <!-- More Realistic Chair Model -->
+  <a-entity id="chair" position="0 0 -2.5">
+    <!-- Seat Cushion (Rounded effect via slightly overlapping boxes) -->
+    <a-box class="chairPrimary" position="0 0.45 0" width="0.9" height="0.15" depth="0.85" color="#C62828"></a-box>
+    <!-- Backrest (Slightly curved/angled look) -->
+    <a-box class="chairPrimary" position="0 0.95 -0.4" width="0.9" height="0.9" depth="0.12" rotation="-5 0 0" color="#C62828"></a-box>
+    <!-- Legs (Metallic look) -->
+    <a-cylinder position="-0.38 0.22 0.35" radius="0.03" height="0.45" color="#444"></a-cylinder>
+    <a-cylinder position="0.38 0.22 0.35" radius="0.03" height="0.45" color="#444"></a-cylinder>
+    <a-cylinder position="-0.38 0.22 -0.35" radius="0.03" height="0.45" color="#444"></a-cylinder>
+    <a-cylinder position="0.38 0.22 -0.35" radius="0.03" height="0.45" color="#444"></a-cylinder>
+    <!-- Arms -->
+    <a-box class="chairPrimary" position="-0.48 0.7 0" width="0.06" height="0.4" depth="0.6" color="#B71C1C"></a-box>
+    <a-box class="chairPrimary" position="0.48 0.7 0" width="0.06" height="0.4" depth="0.6" color="#B71C1C"></a-box>
+  </a-entity>
+
+  <!-- Lighting for realism -->
+  <a-light type="ambient" color="#BBB"></a-light>
+  <a-light type="directional" color="#FFF" intensity="0.6" position="-1 2 1"></a-light>
+
+  <a-camera id="view" position="0 1.6 0" look-controls="magicWindowTrackingEnabled: false" wasd-controls="acceleration: 20"></a-camera>
+</a-scene>
+
+<script>
+  // UI Functions
+  function setChairColor(color) {
+    document.querySelectorAll(".chairPrimary").forEach(el => el.setAttribute("color", color));
+  }
+
+  function moveChair(axis, delta) {
+    const chair = document.querySelector("#chair");
+    const pos = chair.getAttribute("position");
+    pos[axis] += delta;
+    chair.setAttribute("position", pos);
+  }
+
+  function setWallColor(color) {
+    document.querySelector("#backWall").setAttribute("color", color);
+    document.querySelector("#leftWall").setAttribute("color", color);
+    document.querySelector("#rightWall").setAttribute("color", color);
+  }
+
+  function setFloorColor(color) {
+    document.querySelector("#floor").setAttribute("color", color);
+  }
+
+  function resetRoom() {
+    setChairColor("#C62828");
+    document.querySelector("#chair").setAttribute("position", {x: 0, y: 0, z: -2.5});
+    setWallColor("#E7DFD2");
+    setFloorColor("#D8C2A8");
+  }
+
+  // VR & Orientation Logic
+  const scene = document.querySelector('a-scene');
+  const view = document.querySelector('#view');
+  const enter = document.querySelector('#enter');
+  const exit = document.querySelector('#exit');
+  const recenter = document.querySelector('#recenter');
+  const status = document.querySelector('#status');
+
+  scene.addEventListener('loaded', () => {
+    const T = AFRAME.THREE;
+    const renderer = scene.renderer;
+    const stereo = new T.StereoCamera();
+    stereo.eyeSep = 0.064; 
+    
+    const originalRender = renderer.render.bind(renderer);
+    const size = new T.Vector2();
+    let active = false, savedRotation, rawQuat = null, refQuat = null;
+    
+    const euler = new T.Euler();
+    const q = new T.Quaternion();
+    const zAxis = new T.Vector3(0, 0, 1);
+    const sensorFix = new T.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+    const rad = T.MathUtils.degToRad;
+
+    function onOrientation(e) {
+      if (e.alpha == null || e.beta == null || e.gamma == null) return;
+      const angle = screen.orientation?.angle ?? window.orientation ?? 0;
+      euler.set(rad(e.beta), rad(e.alpha), -rad(e.gamma), 'YXZ');
+      rawQuat = new T.Quaternion().setFromEuler(euler).multiply(sensorFix).multiply(q.setFromAxisAngle(zAxis, -rad(angle)));
+      
+      if (!refQuat) {
+        refQuat = rawQuat.clone();
+        status.textContent = 'Tracking active';
+      }
+      
+      const relative = refQuat.clone().invert().multiply(rawQuat);
+      view.object3D.quaternion.copy(savedRotation).multiply(relative);
+    }
+
+    renderer.render = function(world, camera) {
+      if (!active || camera !== scene.camera) return originalRender(world, camera);
+      camera.updateMatrixWorld(true);
+      stereo.update(camera);
+      renderer.getSize(size);
+      const w = Math.floor(size.x / 2);
+      const h = size.y;
+      
+      renderer.setScissorTest(true);
+      renderer.setViewport(0, 0, w, h);
+      renderer.setScissor(0, 0, w, h);
+      originalRender(world, stereo.cameraL);
+      
+      renderer.setViewport(w, 0, size.x - w, h);
+      renderer.setScissor(w, 0, size.x - w, h);
+      originalRender(world, stereo.cameraR);
+      
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, size.x, h);
+    };
+
+    enter.onclick = async () => {
+      if (!window.isSecureContext) { status.textContent = 'HTTPS required'; return; }
+      try {
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res !== 'granted') { status.textContent = 'Permission denied'; return; }
+        }
+      } catch (err) { status.textContent = 'Sensor error'; return; }
+
+      savedRotation = view.object3D.quaternion.clone();
+      refQuat = null;
+      view.setAttribute('look-controls', 'enabled', false);
+      view.setAttribute('wasd-controls', 'enabled', false);
+      active = true;
+      
+      document.querySelector("#design-controls").style.display = 'none';
+      enter.hidden = true; exit.hidden = false; recenter.hidden = false;
+      status.textContent = 'Hold phone horizontally';
+      window.addEventListener('deviceorientation', onOrientation);
+    };
+
+    recenter.onclick = () => { if (rawQuat) refQuat = rawQuat.clone(); };
+
+    exit.onclick = () => {
+      active = false;
+      window.removeEventListener('deviceorientation', onOrientation);
+      view.object3D.quaternion.copy(savedRotation);
+      view.setAttribute('look-controls', 'enabled', true);
+      view.setAttribute('wasd-controls', 'enabled', true);
+      document.querySelector("#design-controls").style.display = 'block';
+      enter.hidden = false; exit.hidden = true; recenter.hidden = true;
+      status.textContent = 'Normal View';
+    };
+  });
+</script>
+</body>
+</html>
